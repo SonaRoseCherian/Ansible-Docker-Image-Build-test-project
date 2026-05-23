@@ -1,0 +1,80 @@
+---
+- name: "Building Docker Image"
+  hosts:
+    - build
+  become: true
+  vars:
+    tag_version: "v3"
+    packages:
+      - docker
+      - python3-pip
+  vars_files:
+    - secret.yaml
+  tasks:
+
+    - name: "Docker Installation"
+      yum:
+        name: "{{ packages }}"
+        state: present
+
+    - name: "Docker Python Module Installation"
+      pip:
+        name: docker-py
+        state: present
+
+    - name: "Adding Ec2-user to Docker Group"
+      user:
+        name: ec2-user
+        groups:
+          - docker
+        append: yes
+
+    - name: "Starting/Enabling Docker Service"
+      service:
+        name: docker
+        state: restarted
+        enabled: true
+
+    - name: "Copying Project Directory"
+      copy:
+        src: ./flask-application
+        dest: /var/
+
+    - name: "Building Docker Image"
+      community.docker.docker_image:
+        name: sonarose/ansible-flaskapp
+        build:
+          path: /var/flask-application
+        tag: "{{ item }}"
+        source: build
+      loop:
+        - latest
+        - "{{ tag_version }}"
+
+    - name: "Log into DockerHub"
+      community.docker.docker_login:
+        username: "{{ docker_hub_user }}"
+        password: "{{ docker_hub_password }}"
+
+    - name: "Pushing Docker Image"
+      community.docker.docker_image:
+        name: sonarose/ansible-flaskapp
+        tag: "{{ item }}"
+        push: true
+        source: local
+      loop:
+        - latest
+        - "{{ tag_version }}"
+
+    - name: "Deleting Docker Image"
+      community.docker.docker_image:
+        name: sonarose/ansible-flaskapp
+        tag: "{{ item }}"
+        state: absent
+      loop:
+        - latest
+        - "{{ tag_version }}"
+
+    - name: "Logout from DockerHub"
+      community.docker.docker_login:
+        state: absent

@@ -1,0 +1,44 @@
+---
+- name: "Testing Docker Container"
+  hosts:
+    - test
+  become: true
+  vars:
+    packages:
+      - docker
+      - python3-pip
+  tasks:
+
+    - name: "Docker Installation"
+      yum:
+        name: "{{ packages }}"
+        state: present
+
+    - name: "Docker Python Module Installation"
+      pip:
+        name: "docker-py"
+        state: present
+
+    - name: "Adding Ec2-user to Docker Group"
+      user:
+        name: "ec2-user"
+        groups:
+          - docker
+        append: yes
+
+    - name: "Starting/Enabling Docker Service"
+      service:
+        name: "docker"
+        state: restarted
+        enabled: true
+
+    - name: "Creating Container"
+      community.docker.docker_container:
+        name: flaskapplication
+        image: sonarose/ansible-flaskapp:latest
+        state: started
+        pull: true
+        recreate: true
+        published_ports:
+          - "80:8080"
+        
